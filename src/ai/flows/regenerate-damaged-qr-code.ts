@@ -33,7 +33,6 @@ export async function regenerateDamagedQrCode(
 const repairPrompt = ai.definePrompt({
   name: 'repairQrCodePrompt',
   input: {schema: RegenerateDamagedQrCodeInputSchema},
-  output: {schema: RegenerateDamagedQrCodeOutputSchema},
   model: 'googleai/gemini-2.5-flash-image-preview',
   prompt: `Analyze the provided image of a QR code, which may be damaged or obstructed. Your task is to meticulously repair the QR code and extract the exact data it contains.
 
@@ -50,9 +49,10 @@ const regenerateDamagedQrCodeFlow = ai.defineFlow(
   },
   async (input: RegenerateDamagedQrCodeInput) => {
     try {
-        const { output } = await repairPrompt(input);
-        if (output?.decodedData) {
-            return output;
+        const { text } = await repairPrompt(input);
+        const decodedData = text.trim();
+        if (decodedData) {
+            return { decodedData };
         }
         throw new Error('Could not find/read QR Code.');
     } catch (error) {
