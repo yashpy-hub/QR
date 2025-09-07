@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, type ChangeEvent } from 'react';
+import { useState, useRef, useCallback, type ChangeEvent, useEffect } from 'react';
 import Image from 'next/image';
 import { UploadCloud, RefreshCw, Loader2, ClipboardCopy, Check, AlertTriangle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { repairQrCodeAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import jsQR from 'jsqr';
 
 type Status = 'idle' | 'processing' | 'success' | 'failed';
 
@@ -29,23 +30,53 @@ export function QrScanner() {
       fileInputRef.current.value = '';
     }
   };
-
-  const processQrCode = useCallback(async (imageDataUri: string) => {
-    setStatus('processing');
-    setError(null);
-    setDecodedData(null);
-
+  
+  const processWithAI = useCallback(async (imageDataUri: string) => {
     const result = await repairQrCodeAction({ damagedQrCodeDataUri: imageDataUri });
 
     if (result.success && result.data?.decodedData) {
       setDecodedData(result.data.decodedData);
       setStatus('success');
     } else {
-      setError(result.error || 'Failed to decode QR code.');
+      setError(result.error || 'Failed to decode QR code via AI.');
       setStatus('failed');
-      toast({ variant: 'destructive', title: 'Scan Failed', description: result.error });
+      toast({ variant: 'destructive', title: 'AI Scan Failed', description: result.error });
     }
   }, [toast]);
+
+  const processQrCode = useCallback(async (imageDataUri: string) => {
+    setStatus('processing');
+    setError(null);
+    setDecodedData(null);
+
+    const image = new window.Image();
+    image.src = imageDataUri;
+    image.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            processWithAI(imageDataUri);
+            return;
+        }
+        ctx.drawImage(image, 0, 0);
+        const imageData = ctx.getImageData(0, 0, image.width, image.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+        if (code && code.data) {
+            setDecodedData(code.data);
+            setStatus('success');
+        } else {
+            // If client-side scan fails, try AI repair
+            processWithAI(imageDataUri);
+        }
+    };
+    image.onerror = () => {
+        // Fallback to AI if image can't be loaded on canvas
+        processWithAI(imageDataUri);
+    }
+  }, [processWithAI]);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -98,7 +129,7 @@ export function QrScanner() {
             {uploadedImage && <Image src={uploadedImage} alt="Uploaded QR Code" width={200} height={200} className="rounded-md border object-contain mb-4" />}
             <Loader2 className="w-10 h-10 animate-spin text-primary" />
             <p className="mt-4 font-medium text-muted-foreground">
-              Scanning and repairing...
+              Scanning...
             </p>
           </div>
         )
