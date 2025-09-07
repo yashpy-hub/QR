@@ -34,11 +34,12 @@ const repairPrompt = ai.definePrompt({
   name: 'repairQrCodePrompt',
   input: {schema: RegenerateDamagedQrCodeInputSchema},
   output: {schema: RegenerateDamagedQrCodeOutputSchema},
-  prompt: `You are an expert in repairing and decoding QR codes. Your task is to analyze the provided image of a QR code, which may be damaged, and extract the data it contains.
+  model: 'googleai/gemini-2.5-flash-image-preview',
+  prompt: `Analyze the provided image of a QR code, which may be damaged or obstructed. Your task is to meticulously repair the QR code and extract the exact data it contains.
 
-  You must respond with only the decoded data. Do not include any additional text, explanation, or formatting.
-  
-  Image: {{media url=damagedQrCodeDataUri}}`,
+You must respond with only the raw, decoded data. Do not include any additional text, explanations, or any form of markdown formatting.
+
+Image: {{media url=damagedQrCodeDataUri}}`,
 });
 
 const regenerateDamagedQrCodeFlow = ai.defineFlow(
@@ -53,11 +54,11 @@ const regenerateDamagedQrCodeFlow = ai.defineFlow(
         if (output?.decodedData) {
             return output;
         }
-        throw new Error('Failed to decode QR code.');
+        throw new Error('Could not find/read QR Code.');
     } catch (error) {
       console.error("Error in regenerateDamagedQrCodeFlow:", error);
       if (error instanceof Error) {
-        throw new Error(`Failed to process QR code: ${error.message}`);
+        throw new Error(`Failed to decode QR code: ${error.message}`);
       }
       throw new Error('An unknown error occurred while processing the QR code.');
     }
