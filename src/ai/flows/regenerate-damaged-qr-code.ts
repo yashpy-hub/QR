@@ -36,17 +36,15 @@ const regenerateDamagedQrCodePrompt = ai.definePrompt({
   name: 'regenerateDamagedQrCodePrompt',
   input: {schema: RegenerateDamagedQrCodeInputSchema},
   output: {schema: RegenerateDamagedQrCodeOutputSchema},
-  prompt: [
-    {
-      media: {url: '{{damagedQrCodeDataUri}}'},
-    },
-    {
-      text: 'You are an expert in repairing damaged QR codes. Please analyze the provided image of the damaged QR code and regenerate it so that it can be scanned successfully. Ensure the regenerated QR code is clear and accurate.',
-    },
-  ],
+  prompt: `You are an expert in repairing damaged QR codes. Analyze the provided image of the damaged QR code.
+Your task is to meticulously reconstruct the QR code to make it scannable.
+The output should be a clear, valid, and accurate QR code that reflects the original data.
+Pay close attention to restoring the patterns, alignment, and quiet zones.
+Return ONLY the regenerated QR code image. Do not add any text or explanation.`,
   model: 'googleai/gemini-2.5-flash-image-preview',
   config: {
-    responseModalities: ['TEXT', 'IMAGE'],
+    responseModalities: ['IMAGE'],
+    responseMimeType: 'image/png',
   },
 });
 
@@ -58,6 +56,9 @@ const regenerateDamagedQrCodeFlow = ai.defineFlow(
   },
   async input => {
     const {media} = await regenerateDamagedQrCodePrompt(input);
-    return {regeneratedQrCodeDataUri: media!.url!};
+    if (!media || !media.url) {
+      throw new Error('Image generation failed to produce a result.');
+    }
+    return {regeneratedQrCodeDataUri: media.url};
   }
 );
