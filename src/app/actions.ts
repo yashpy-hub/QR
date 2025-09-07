@@ -18,7 +18,8 @@ export async function repairQrCodeAction(input: RegenerateDamagedQrCodeInput) {
     const output = await regenerateDamagedQrCode(parsedInput.data);
     return { success: true, data: output };
   } catch (error) {
-    console.error('AI repair failed:', error);
-    return { success: false, error: 'An unexpected error occurred while repairing the QR code.' };
+    console.error('QR code processing failed:', error);
+    const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred.';
+    return { success: false, error: `Scan failed: ${errorMessage}` };
   }
 }

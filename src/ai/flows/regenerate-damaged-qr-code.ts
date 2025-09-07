@@ -1,8 +1,8 @@
 'use server';
 /**
- * @fileOverview This file contains a Genkit flow that detects damaged QR codes and regenerates them using AI.
+ * @fileOverview This file contains a Genkit flow that detects damaged QR codes and regenerates them using a third-party API.
  *
- * - regenerateDamagedQrCode - A function that takes a damaged QR code image as input and returns a regenerated QR code image.
+ * - regenerateDamagedQrCode - A function that takes a damaged QR code image as input and returns the decoded data.
  * - RegenerateDamagedQrCodeInput - The input type for the regenerateDamagedQrCode function.
  * - RegenerateDamagedQrCodeOutput - The return type for the regenerateDamagedQrCode function.
  */
@@ -20,9 +20,7 @@ const RegenerateDamagedQrCodeInputSchema = z.object({
 export type RegenerateDamagedQrCodeInput = z.infer<typeof RegenerateDamagedQrCodeInputSchema>;
 
 const RegenerateDamagedQrCodeOutputSchema = z.object({
-  regeneratedQrCodeDataUri: z
-    .string()
-    .describe('The regenerated QR code as a data URI.'),
+  decodedData: z.string().describe('The data decoded from the QR code.'),
 });
 export type RegenerateDamagedQrCodeOutput = z.infer<typeof RegenerateDamagedQrCodeOutputSchema>;
 
@@ -32,32 +30,47 @@ export async function regenerateDamagedQrCode(
   return regenerateDamagedQrCodeFlow(input);
 }
 
-const regenerateDamagedQrCodePrompt = ai.definePrompt({
-  name: 'regenerateDamagedQrCodePrompt',
-  input: {schema: RegenerateDamagedQrCodeInputSchema},
-  output: {schema: RegenerateDamagedQrCodeOutputSchema},
-  prompt: `You are an expert in repairing damaged QR codes. Analyze the provided image of the damaged QR code.
-Your task is to meticulously reconstruct the QR code to make it scannable.
-The output should be a clear, valid, and accurate QR code that reflects the original data.
-Pay close attention to restoring the patterns, alignment, and quiet zones.
-Return ONLY the regenerated QR code image. Do not add any text or explanation.`,
-  model: 'googleai/gemini-2.5-flash-image-preview',
-  config: {
-    responseModalities: ['IMAGE'],
-  },
-});
-
 const regenerateDamagedQrCodeFlow = ai.defineFlow(
   {
     name: 'regenerateDamagedQrCodeFlow',
     inputSchema: RegenerateDamagedQrCodeInputSchema,
     outputSchema: RegenerateDamagedQrCodeOutputSchema,
   },
-  async input => {
-    const {media} = await regenerateDamagedQrCodePrompt(input);
-    if (!media || !media.url) {
-      throw new Error('Image generation failed to produce a result.');
+  async (input: RegenerateDamagedQrCodeInput) => {
+    try {
+      const b64Data = input.damagedQrCodeDataUri.split(',')[1];
+      const fileBuffer = Buffer.from(b64Data, 'base64');
+      
+      const formData = new FormData();
+      formData.append('file', new Blob([fileBuffer]));
+
+      const response = await fetch('http://api.qrserver.com/v1/read-qr-code/', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`QR Server API failed with status ${response.status}: ${errorText}`);
+      }
+
+      const result = await response.json();
+      
+      if (result && result.length > 0 && result[0].symbol.length > 0 && result[0].symbol[0].data) {
+        return { decodedData: result[0].symbol[0].data };
+      } else if (result && result.length > 0 && result[0].symbol.length > 0 && result[0].symbol[0].error) {
+        throw new Error(`Failed to decode QR code: ${result[0].symbol[0].error}`);
+      }
+       else {
+        throw new Error('Failed to decode QR code. No data found.');
+      }
+
+    } catch (error) {
+      console.error("Error in regenerateDamagedQrCodeFlow:", error);
+      if (error instanceof Error) {
+        throw new Error(`Failed to process QR code: ${error.message}`);
+      }
+      throw new Error('An unknown error occurred while processing the QR code.');
     }
-    return {regeneratedQrCodeDataUri: media.url};
   }
 );
