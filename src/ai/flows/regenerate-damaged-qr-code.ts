@@ -36,8 +36,7 @@ const repairPrompt = ai.definePrompt({
   model: 'googleai/gemini-2.5-flash-image-preview',
   prompt: `You are an expert in image processing and QR code decoding. Your task is to analyze the provided image, which may be of low quality, blurry, or damaged.
 
-First, perform a high-quality "super-resolution" enhancement on the QR code in the image to make it sharp and clear, similar to what Real-ESRGAN would do.
-Then, meticulously decode the enhanced QR code to extract the exact data it contains.
+Decode the QR code to extract the exact data it contains.
 
 You must respond with only the raw, decoded data. Do not include any additional text, explanations, or any form of markdown formatting.
 
