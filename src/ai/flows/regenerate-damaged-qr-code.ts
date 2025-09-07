@@ -34,9 +34,9 @@ const repairPrompt = ai.definePrompt({
   name: 'repairQrCodePrompt',
   input: {schema: RegenerateDamagedQrCodeInputSchema},
   output: {schema: RegenerateDamagedQrCodeOutputSchema},
-  prompt: `You are a QR code repair and decoding expert. Analyze the provided image of a QR code, which may be damaged or obscured. Your task is to identify the data encoded in the QR code.
+  prompt: `You are an expert in repairing and decoding QR codes. Your task is to analyze the provided image of a QR code, which may be damaged, and extract the data it contains.
 
-  Respond with only the decoded data. Do not provide any additional explanation or commentary.
+  You must respond with only the decoded data. Do not include any additional text, explanation, or formatting.
   
   Image: {{media url=damagedQrCodeDataUri}}`,
 });
