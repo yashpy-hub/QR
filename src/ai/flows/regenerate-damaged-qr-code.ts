@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview This file contains a Genkit flow that detects damaged QR codes and regenerates them using a third-party API.
+ * @fileOverview This file contains a Genkit flow that detects damaged QR codes and regenerates them.
  *
  * - regenerateDamagedQrCode - A function that takes a damaged QR code image as input and returns the decoded data.
  * - RegenerateDamagedQrCodeInput - The input type for the regenerateDamagedQrCode function.
@@ -30,6 +30,17 @@ export async function regenerateDamagedQrCode(
   return regenerateDamagedQrCodeFlow(input);
 }
 
+const repairPrompt = ai.definePrompt({
+  name: 'repairQrCodePrompt',
+  input: {schema: RegenerateDamagedQrCodeInputSchema},
+  output: {schema: RegenerateDamagedQrCodeOutputSchema},
+  prompt: `You are a QR code repair and decoding expert. Analyze the provided image of a QR code, which may be damaged or obscured. Your task is to identify the data encoded in the QR code.
+
+  Respond with only the decoded data. Do not provide any additional explanation or commentary.
+  
+  Image: {{media url=damagedQrCodeDataUri}}`,
+});
+
 const regenerateDamagedQrCodeFlow = ai.defineFlow(
   {
     name: 'regenerateDamagedQrCodeFlow',
@@ -38,33 +49,11 @@ const regenerateDamagedQrCodeFlow = ai.defineFlow(
   },
   async (input: RegenerateDamagedQrCodeInput) => {
     try {
-      const b64Data = input.damagedQrCodeDataUri.split(',')[1];
-      const fileBuffer = Buffer.from(b64Data, 'base64');
-      
-      const formData = new FormData();
-      formData.append('file', new Blob([fileBuffer]));
-
-      const response = await fetch('http://api.qrserver.com/v1/read-qr-code/', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`QR Server API failed with status ${response.status}: ${errorText}`);
-      }
-
-      const result = await response.json();
-      
-      if (result && result.length > 0 && result[0].symbol.length > 0 && result[0].symbol[0].data) {
-        return { decodedData: result[0].symbol[0].data };
-      } else if (result && result.length > 0 && result[0].symbol.length > 0 && result[0].symbol[0].error) {
-        throw new Error(`Failed to decode QR code: ${result[0].symbol[0].error}`);
-      }
-       else {
-        throw new Error('Failed to decode QR code. No data found.');
-      }
-
+        const { output } = await repairPrompt(input);
+        if (output) {
+            return output;
+        }
+        throw new Error('Failed to get a response from the AI model.');
     } catch (error) {
       console.error("Error in regenerateDamagedQrCodeFlow:", error);
       if (error instanceof Error) {
