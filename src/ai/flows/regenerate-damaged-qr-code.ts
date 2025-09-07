@@ -50,10 +50,10 @@ const regenerateDamagedQrCodeFlow = ai.defineFlow(
   async (input: RegenerateDamagedQrCodeInput) => {
     try {
         const { output } = await repairPrompt(input);
-        if (output) {
+        if (output?.decodedData) {
             return output;
         }
-        throw new Error('Failed to get a response from the AI model.');
+        throw new Error('Failed to decode QR code.');
     } catch (error) {
       console.error("Error in regenerateDamagedQrCodeFlow:", error);
       if (error instanceof Error) {
