@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, type ChangeEvent } from 'react';
+import { useState, useRef, useCallback, type ChangeEvent, useEffect } from 'react';
 import Image from 'next/image';
 import jsQR from 'jsqr';
 import { UploadCloud, RefreshCw, Loader2, ClipboardCopy, Check, AlertTriangle, X } from 'lucide-react';
@@ -21,12 +21,15 @@ export function QrScanner() {
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const [decodeRequest, setDecodeRequest] = useState<string | null>(null);
+
 
   const resetState = () => {
     setUploadedImage(null);
     setDecodedData(null);
     setRepairedImage(null);
     setStatus('idle');
+    setDecodeRequest(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -64,6 +67,13 @@ export function QrScanner() {
     image.src = imageDataUri;
   }, [toast, repairedImage]);
 
+  useEffect(() => {
+    if (decodeRequest) {
+      decodeQrCode(decodeRequest);
+      setDecodeRequest(null);
+    }
+  }, [decodeRequest, decodeQrCode]);
+
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -74,7 +84,7 @@ export function QrScanner() {
     reader.onload = (e) => {
       const dataUri = e.target?.result as string;
       setUploadedImage(dataUri);
-      decodeQrCode(dataUri);
+      setDecodeRequest(dataUri);
     };
     reader.readAsDataURL(file);
   };
@@ -87,8 +97,9 @@ export function QrScanner() {
     const result = await repairQrCodeAction({ damagedQrCodeDataUri: uploadedImage });
 
     if (result.success && result.data?.regeneratedQrCodeDataUri) {
-      setRepairedImage(result.data.regeneratedQrCodeDataUri);
-      decodeQrCode(result.data.regeneratedQrCodeDataUri);
+      const regeneratedUri = result.data.regeneratedQrCodeDataUri;
+      setRepairedImage(regeneratedUri);
+      setDecodeRequest(regeneratedUri);
     } else {
       toast({ variant: 'destructive', title: 'AI Repair Failed', description: result.error });
       setStatus('failed');
@@ -128,10 +139,12 @@ export function QrScanner() {
                </div>
 
                 <div className="space-y-4">
-                  {status === 'repairing' && (
+                  {(status === 'decoding' || status === 'repairing') && (
                     <div className="flex flex-col items-center justify-center h-full min-h-[200px] bg-muted/50 rounded-lg">
                       <Loader2 className="w-10 h-10 animate-spin text-primary" />
-                      <p className="mt-4 font-medium text-muted-foreground">AI is repairing your QR code...</p>
+                      <p className="mt-4 font-medium text-muted-foreground">
+                        {status === 'repairing' ? 'AI is repairing your QR code...' : 'Decoding QR code...'}
+                      </p>
                     </div>
                   )}
 
