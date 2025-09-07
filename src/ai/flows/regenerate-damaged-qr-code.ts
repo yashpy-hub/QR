@@ -44,7 +44,6 @@ Return ONLY the regenerated QR code image. Do not add any text or explanation.`,
   model: 'googleai/gemini-2.5-flash-image-preview',
   config: {
     responseModalities: ['IMAGE'],
-    responseMimeType: 'image/png',
   },
 });
 
